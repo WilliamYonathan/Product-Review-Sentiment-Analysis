@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.streamlit/secrets.toml
+*.zip
+# Bobot dipasang melalui GitHub Release dan tidak ikut commit source.
+
+artifacts/
+model_bundle.sha256
