@@ -15,7 +15,7 @@ st.set_page_config(page_title='Ulasan Fashion · Analisis Sentimen', page_icon='
 st.markdown('''<style>
 :root{--ink:#101b38;--muted:#64748b;--teal:#008d80;--line:#dbe2ed}
 .stApp{background:#f7f9fc;color:var(--ink)}
-.block-container{max-width:1440px;padding-top:2.1rem;padding-bottom:1.5rem}
+.block-container{max-width:1440px;padding-top:6rem;padding-bottom:1.5rem}
 [data-testid="stSidebar"]{background:#edf2f7;border-right:1px solid #e0e6ef}
 h1,h2,h3{color:var(--ink);letter-spacing:-.035em}
 h1{font-size:2.65rem!important;font-weight:800!important;line-height:1.12!important}
@@ -33,7 +33,7 @@ h2{font-size:1.55rem!important} h3{font-size:1.15rem!important}
 .badge{display:inline-block;border-radius:7px;padding:5px 11px;font-size:13px;font-weight:700}.positive{background:#e2f3e8;color:#257048}.negative{background:#ffebe5;color:#a83421}.neutral{background:#e8effc;color:#385c97}.mixed{background:#fff2d8;color:#946719}.absent{color:#718096;font-size:13px}.large{font-size:22px;padding:7px 12px}
 .aspect-table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #e1e7ef;border-radius:10px;overflow:hidden;margin-top:12px;font-size:14px}.aspect-table th{text-align:left;background:#f0f4f8;color:#33415e;font-size:12px;padding:12px 16px}.aspect-table td{padding:10px 16px;border-top:1px solid #edf0f5}.aspect-table td:last-child{width:42%}
 .empty-state{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:440px;text-align:center;color:#68768d;background:linear-gradient(150deg,#f9fbfd,#f0f7f5);border:1px dashed #d5e1e5;border-radius:12px;padding:32px;margin-top:14px}.empty-symbol{font-size:36px;color:#54a89f;margin-bottom:15px}.empty-state b{color:#243650;font-size:19px}.empty-state p{font-size:14px;max-width:290px;line-height:1.7}.footer{border-top:1px solid #dde4ec;margin-top:26px;padding-top:15px;font-size:12px;color:#7a879b}
-@media(max-width:700px){h1{font-size:2rem!important}.block-container{padding-top:1.5rem}.result-card{padding:12px}.aspect-table td{padding:10px}.big-score{font-size:28px}}
+@media(max-width:700px){h1{font-size:2rem!important}.block-container{padding-top:6rem}.result-card{padding:12px}.aspect-table td{padding:10px}.big-score{font-size:28px}}
 </style>''', unsafe_allow_html=True)
 
 
