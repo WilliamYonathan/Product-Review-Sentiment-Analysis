@@ -86,18 +86,6 @@ GitHub menyimpan kode/artefak; GitHub Pages tidak menjalankan server Python Stre
 
 Hosting tetap mempunyai batas resource. Paket ini menghindari training, dataset gambar besar, dan pemuatan semua skenario, tetapi kelayakan RAM pada akun hosting harus diuji dengan bobot asli. Jika terjadi kehabisan RAM, periksa log sebelum mengubah model; paket ini tidak mengubah model secara diam-diam atau menghasilkan prediksi simulasi.
 
-## Uji lokal opsional
-
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-Untuk artefak lokal, taruh isi bundle di `artifacts/` atau set `FASHION_BUNDLE_DIR` ke folder artefak. Tidak perlu memodifikasi path sumber training. Folder lokal diprioritaskan atas URL release.
-
 ## Batas interpretasi hasil
 
 Skor softmax bukan jaminan akurasi maupun probabilitas yang sudah dikalibrasi. ABSA hanya memprediksi sentimen aspek yang dipilih kamus. “Tidak terdeteksi” tidak sama dengan “tidak disebut”. Anotasi otomatis perlu validasi manusia untuk evaluasi independen. Output training yang disimpan dalam notebook bukan bukti bahwa versi dataset/split dan checkpoint baru selalu identik.
@@ -110,8 +98,6 @@ Skor softmax bukan jaminan akurasi maupun probabilitas yang sudah dikalibrasi. A
 - `export_bundle.py`: ekspor tanpa training, path sumber tetap.
 - `bootstrap.py`: pengunduhan GitHub Release, checksum, dan ekstraksi bundle.
 - `tests/`: pengujian preprocessing, UI, dan checkpoint sintetis. Bobot sintetis hanya untuk tes sementara, tidak disertakan sebagai model aplikasi.
-
-Pengujian lokal dapat dijalankan dengan `pip install pytest` lalu `python -m pytest tests -q`. Pengujian dengan checkpoint produksi pengguna tetap diperlukan sebelum menyatakan prediksi akhir tervalidasi.
 
 ## Dokumentasi implementasi
 
