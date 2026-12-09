@@ -8,10 +8,13 @@ from pathlib import Path
 import streamlit as st
 
 from batch_analysis import ImageArchive, preview_table, run_batch, sheet_names
+from batch_results import render_batch_details
 
 
 def clear_batch_results():
     st.session_state.pop('batch_report', None)
+    st.session_state.pop('batch_details_index', None)
+    st.session_state.pop('batch_detail_status', None)
     directory = st.session_state.pop('batch_directory', None)
     if directory is not None:
         directory.cleanup()
@@ -175,12 +178,22 @@ def render_batch(path, ready, absa_only, load_predictor):
         else:
             st.info('Tidak ada baris review untuk diproses.')
         if summary.sentiments:
-            st.write('Sentimen keseluruhan (review berhasil): ' + ' · '.join(f'{k}: {v:,}' for k, v in summary.sentiments.items()))
-        if summary.preview:
-            st.dataframe(summary.preview, use_container_width=True)
-            st.caption('Pratinjau maksimal 200 hasil pertama. Unduh CSV untuk seluruh hasil yang diproses, '
-                       'termasuk status gagal, sentimen keseluruhan, skor, dan sentimen per aspek.')
+            positive, negative = st.columns(2)
+            total = sum(summary.sentiments.values())
+            for column, sentiment in ((positive, 'Positif'), (negative, 'Negatif')):
+                count = summary.sentiments.get(sentiment, 0)
+                column.metric(f'Sentimen {sentiment.lower()}', f'{count:,} review')
+                column.caption(f'{count / total:.1%} dari {total:,} review dengan prediksi keseluruhan.')
         report_path = Path(st.session_state['batch_directory'].name) / 'hasil_analisis_dataset.csv'
+        render_batch_details(report_path, images, summary.sentiments)
+        with st.expander('Tabel hasil dan status (pratinjau 200 baris)'):
+            if summary.preview:
+                leading = ['Baris_Dataset', 'Review_ID', 'Status', 'Sentimen_Keseluruhan', 'Skor_Model', 'Pesan']
+                ordered = [{**{key: row.get(key, '') for key in leading},
+                            **{key: value for key, value in row.items() if key not in leading}}
+                           for row in summary.preview]
+                st.dataframe(ordered, use_container_width=True)
+                st.caption('Unduh CSV untuk seluruh hasil yang diproses, termasuk semua aspek dan kolom input.')
         with report_path.open('rb') as report:
             st.download_button('Unduh Hasil Dataset CSV', report, file_name=report_path.name,
                                mime='text/csv', key='batch_download')

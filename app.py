@@ -1,5 +1,4 @@
 import csv
-import html
 import io
 import logging
 import os
@@ -11,6 +10,7 @@ from PIL import Image, UnidentifiedImageError
 from inference import Predictor, bundle_status
 from bootstrap import ensure_bundle
 from batch_ui import render_batch
+from result_view import render_prediction_result
 
 st.set_page_config(page_title='Ulasan Fashion · Analisis Sentimen', page_icon='💬', layout='wide')
 st.markdown('''<style>
@@ -178,24 +178,7 @@ with right, st.container(border=True):
     if result is None:
         st.markdown('<div class="empty-state"><div class="empty-symbol">◎</div><b>Ulasanmu, dalam perspektif baru.</b><p>Masukkan ulasan dan foto produk. Hasil sentimen keseluruhan dan delapan aspek akan muncul di sini.</p></div>', unsafe_allow_html=True)
     else:
-        overall = result['overall']
-        if overall:
-            css = 'positive' if overall['sentiment'] == 'Positif' else 'negative'
-            st.markdown(f'<div class="result-cards"><div class="result-card"><div class="card-title">Sentimen keseluruhan</div><span class="badge large {css}">{overall["sentiment"]}</span></div><div class="result-card"><div class="card-title">Skor model</div><div class="big-score">{overall["score"]:.1%}</div></div></div>', unsafe_allow_html=True)
-            st.caption('Analisis keseluruhan menggunakan teks dan gambar. Skor model bukan jaminan ketepatan prediksi.')
-        else:
-            st.caption('Sentimen keseluruhan belum tersedia. Hasil di bawah hanya berdasarkan teks ulasan.')
-        st.divider()
-        st.subheader('Sentimen per Aspek')
-        st.caption('ABSA berdasarkan teks ulasan')
-        colors = {'Positif':'positive','Negatif':'negative','Netral':'neutral','Campuran':'mixed'}
-        rows = []
-        for row in result['aspects']:
-            sentiment = html.escape(row['Sentimen'])
-            label = f'<span class="badge {colors[row["Sentimen"]]}">{sentiment}</span>' if row['Sentimen'] in colors else f'<span class="absent">{sentiment}</span>'
-            rows.append(f'<tr><td>{html.escape(row["Aspek"])}</td><td>{label}</td></tr>')
-        st.markdown('<table class="aspect-table"><thead><tr><th>ASPEK</th><th>SENTIMEN</th></tr></thead><tbody>'+''.join(rows)+'</tbody></table>', unsafe_allow_html=True)
-        st.caption('Aspek yang tidak terdeteksi belum tentu tidak dibahas.')
+        render_prediction_result(result)
         st.download_button('Unduh Hasil CSV', data=result_csv(result,result['image_name']), file_name='hasil_analisis_ulasan.csv', mime='text/csv', use_container_width=True)
 
 st.markdown('<div class="footer">Ulasan Fashion · Prototipe analisis sentimen multimodal dan aspek produk</div>', unsafe_allow_html=True)
