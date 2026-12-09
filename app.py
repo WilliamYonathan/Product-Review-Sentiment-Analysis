@@ -10,6 +10,7 @@ from PIL import Image, UnidentifiedImageError
 
 from inference import Predictor, bundle_status
 from bootstrap import ensure_bundle
+from batch_ui import render_batch
 
 st.set_page_config(page_title='Ulasan Fashion · Analisis Sentimen', page_icon='💬', layout='wide')
 st.markdown('''<style>
@@ -85,8 +86,9 @@ def result_csv(result, image_name):
 
 with st.sidebar:
     st.markdown('<div class="brand"><div class="brand-mark">···</div><div><div class="brand-title">ULASAN<br>FASHION</div><div class="brand-sub">Analisis sentimen pelanggan</div></div></div>', unsafe_allow_html=True)
-    page = st.radio('Navigasi', ['Analisis Ulasan', 'Tentang Aplikasi'], label_visibility='collapsed')
+    page = st.radio('Navigasi', ['Analisis Ulasan', 'Analisis Dataset', 'Tentang Aplikasi'], label_visibility='collapsed')
     st.markdown('<div class="guide"><b>Cara menggunakan</b><br>1. Masukkan teks ulasan<br>2. Unggah foto produk<br>3. Klik Analisis Ulasan<br>4. Unduh hasil jika diperlukan</div>', unsafe_allow_html=True)
+    st.caption('Untuk banyak review, pilih Analisis Dataset lalu unggah CSV/XLSX dan ZIP gambar.')
     st.caption('Foto dan ulasan digunakan untuk analisis sesi ini. Aplikasi tidak menyimpannya ke dataset.')
 
 if page == 'Tentang Aplikasi':
@@ -124,6 +126,10 @@ if not ready:
     st.info('Model belum tersedia pada aplikasi ini. Tampilan dapat dibuka; analisis aktif setelah pengelola memasang model tersimpan.')
 elif absa_only:
     st.info('Analisis per aspek tersedia. Sentimen keseluruhan belum tersedia karena model multimodal belum dipasang.')
+
+if page == 'Analisis Dataset':
+    render_batch(path, ready, absa_only, load_predictor)
+    st.stop()
 
 left, right = st.columns([.92, 1.28], gap='large')
 with left, st.container(border=True):
