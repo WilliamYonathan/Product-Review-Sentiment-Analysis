@@ -38,7 +38,7 @@ def render_batch(path, ready, absa_only, load_predictor):
     with st.expander('Format dataset dan pencocokan gambar', expanded=False):
         st.markdown('''- Baris pertama berisi nama kolom; kolom teks wajib diisi.
 - Pilih kolom nama gambar, misalnya `Image_Name` atau `Image_Path`. Isinya dapat berupa `foto1.jpg` atau `folder/foto1.jpg` sesuai ZIP. Nama file peka huruf besar/kecil.
-- Jika tidak ada kolom gambar, pilih kolom `Review_ID`. Pencocokan otomatis mendukung `123.jpg` atau `123_1.jpg`, `123_2.jpg`. Gambar pertama menurut urutan nama digunakan. Untuk format seperti `JB_123_1.jpg`, isi kolom gambar secara eksplisit.
+- Jika tidak ada kolom gambar, pilih kolom `Review_ID`. Pencocokan otomatis mendukung `123.jpg` atau `123_1.jpg`, `123_2.jpg`. Gambar pertama menurut urutan nama digunakan. Pola `WPS_1769826835_image_2.jpeg` juga didukung: pilih kolom `Product_Code`. Angka gambar boleh 1, 2, atau lainnya; gambar dengan nomor terkecil yang tersedia digunakan.
 - Jika nama file sama di beberapa folder, tulis path relatif lengkap agar gambar tidak tertukar.
 - Simpan ID sebagai teks di Excel untuk mempertahankan angka nol di depan. Kolom tambahan dipertahankan dalam hasil dengan awalan `Input_`.
 - XLSX: pilih satu sheet; gunakan nilai biasa, bukan formula. CSV: UTF-8, koma/titik koma/tab/pipe.
@@ -106,6 +106,18 @@ def render_batch(path, ready, absa_only, load_predictor):
         index=preferred_column(headers, ['image_name', 'image_file', 'image_path', 'nama_gambar', 'gambar', 'foto'], optional=True),
         format_func=lambda v: 'Otomatis dari ID review' if v is None else v,
         on_change=clear_batch_results, disabled=absa_only)
+    product_column = st.selectbox('Kolom kode produk (untuk nama gambar)', optional,
+        index=preferred_column(headers, ['product_code', 'kode_produk'], optional=True),
+        format_func=lambda value: 'Tidak dipilih' if value is None else value,
+        on_change=clear_batch_results, disabled=absa_only)
+    if image_column is None and not absa_only:
+        st.caption('Pencocokan otomatis: Product_Code + Review_ID, misalnya WPS_1769826835_image_2.jpeg. '
+                   'Kolom Review_Image_URL boleh tetap ada dan tidak dipakai.')
+    url_selected = bool(image_column and any(
+        str(row.get(image_column, '')).strip().lower().startswith(('http://', 'https://')) for row in preview))
+    if url_selected and not absa_only:
+        st.error('Kolom yang dipilih berisi URL. Pilih Otomatis dari ID review pada kolom nama/path gambar, '
+                 'Review_ID pada kolom ID, dan Product_Code pada kolom kode produk.')
     st.caption('Pratinjau maksimal 10 baris pertama. Semua baris dalam batas sesi diproses saat analisis dijalankan.')
     if preview:
         st.dataframe(preview, use_container_width=True)
@@ -113,7 +125,7 @@ def render_batch(path, ready, absa_only, load_predictor):
         st.warning('Dataset hanya berisi header; tambahkan baris review.')
     if not absa_only and image_column is None and id_column is None:
         st.warning('Pilih kolom nama gambar atau ID review untuk memasangkan teks dengan foto.')
-    if st.button('Analisis Semua Review', type='primary', disabled=not ready or not preview):
+    if st.button('Analisis Semua Review', type='primary', disabled=not ready or not preview or (url_selected and not absa_only)):
         clear_batch_results()
         if not absa_only and images is None:
             st.error('Unggah ZIP gambar terlebih dahulu.')
@@ -132,7 +144,7 @@ def render_batch(path, ready, absa_only, load_predictor):
                     def progress(summary):
                         status.info(f'{summary.processed:,} review diproses · {summary.succeeded:,} berhasil · {summary.failed:,} gagal')
                     summary = run_batch(dataset, report_path, predictor, text_column=text_column,
-                        id_column=id_column, image_column=image_column, archive=archive,
+                        id_column=id_column, image_column=image_column, product_column=product_column, archive=archive,
                         absa_only=absa_only, options=options, on_progress=progress)
                     st.session_state['batch_report'] = summary
                     st.session_state['batch_directory'] = directory

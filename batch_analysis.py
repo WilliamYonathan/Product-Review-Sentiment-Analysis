@@ -97,7 +97,7 @@ def table_rows(upload, *, sheet=None, encoding='utf-8-sig', separator='Otomatis'
         try:
             worksheet = workbook[sheet] if sheet else workbook.worksheets[0]
             for number, values in enumerate(worksheet.iter_rows(values_only=True), 1):
-                yield number, ['' if v is None else str(v) for v in values]
+                yield number, ['' if v is None else str(int(v)) if isinstance(v, float) and v.is_integer() else str(v) for v in values]
         finally:
             workbook.close()
             upload.seek(0)
@@ -130,6 +130,12 @@ def _path(name):
     return path.as_posix()
 
 
+def normalize_review_id(value):
+    text = str(value).strip()
+    # Integral IDs exported to CSV/Excel sometimes end in .0; retain leading zeros.
+    return re.sub(r'\.0+$', '', text) if re.fullmatch(r'\d+\.0+', text) else text
+
+
 class ImageArchive:
     """Index names only. Read one bounded member at a time without extracting ZIP."""
     def __init__(self, upload):
@@ -140,6 +146,8 @@ class ImageArchive:
         self.basenames = defaultdict(list)
         self.stems = defaultdict(list)
         self.id_prefixes = defaultdict(list)
+        self.product_images = defaultdict(list)
+        self.review_products = defaultdict(set)
         try:
             members = self.zip.infolist()
             if len(members) > 100_000:
@@ -158,8 +166,12 @@ class ImageArchive:
                 self.paths[name].append(info)
                 self.basenames[path.name].append(info)
                 self.stems[path.stem].append(info)
-                # Automatic matching supports ID_1.jpg and ID_2.jpg only.
-                # Product-specific or other filename conventions use an explicit column.
+                match = re.fullmatch(r'(.+)_(\d+)_image_(\d+)', path.stem, flags=re.IGNORECASE)
+                if match:
+                    code, review_id, _ = match.groups()
+                    self.product_images[(code, review_id)].append(info)
+                    self.review_products[review_id].add(code)
+                # Retain support for the original ID_1.jpg naming convention.
                 prefix, sep, index = path.stem.rpartition('_')
                 if sep and index.isdigit():
                     self.id_prefixes[prefix].append(info)
@@ -172,8 +184,10 @@ class ImageArchive:
     def close(self):
         self.zip.close()
 
-    def resolve(self, filename='', review_id=''):
+    def resolve(self, filename='', review_id='', product_code=''):
         if filename:
+            if str(filename).strip().lower().startswith(('http://', 'https://')):
+                raise ValueError('Kolom gambar berisi URL. Pilih Otomatis dari ID review dan pilih kolom Product_Code, atau gunakan nama/path file ZIP.')
             name = _path(filename)
             matches = self.paths.get(name, [])
             if not matches and '/' not in name:
@@ -181,14 +195,26 @@ class ImageArchive:
             if len(matches) != 1:
                 raise ValueError('Gambar tidak ditemukan atau nama ambigu di ZIP; gunakan path relatif lengkap.')
             return matches[0], ''
-        review_id = str(review_id).strip()
+        review_id = normalize_review_id(review_id)
         if not review_id:
             raise ValueError('Nama gambar atau Review_ID kosong.')
         matches = self.stems.get(review_id, [])
         if not matches:
             matches = self.id_prefixes.get(review_id, [])
+        product_code = str(product_code).strip()
+        products = self.review_products.get(review_id, set())
+        if product_code:
+            product_matches = self.product_images.get((product_code, review_id), [])
+            if product_matches:
+                matches = product_matches
+            elif products:
+                raise ValueError('Tidak ada gambar untuk pasangan Product_Code dan Review_ID ini; kode produk lain tidak digunakan.')
+        elif products:
+            if len(products) > 1 or matches:
+                raise ValueError('Review_ID cocok dengan beberapa produk/pola nama; pilih kolom Product_Code atau path gambar lengkap.')
+            matches = self.product_images[(next(iter(products)), review_id)]
         if not matches:
-            raise ValueError('Tidak ada gambar sesuai Review_ID. Pilih kolom nama/path gambar.')
+            raise ValueError('Tidak ada gambar sesuai Product_Code/Review_ID di ZIP. Periksa kelengkapan gambar atau pilih kolom nama/path gambar.')
         if len({PurePosixPath(_path(i.filename)).parent for i in matches}) > 1:
             raise ValueError('Review_ID cocok dengan beberapa folder; pilih kolom path gambar agar tidak tertukar.')
         if len({i.filename for i in matches}) != len(matches):
@@ -238,7 +264,7 @@ class BatchReport:
 
 
 def run_batch(upload, report_path, predictor, *, text_column, id_column=None,
-              image_column=None, archive=None, absa_only=False, options=None,
+              image_column=None, product_column=None, archive=None, absa_only=False, options=None,
               on_progress=None):
     """Write every processed row, including errors, to a disk-backed UTF-8 CSV."""
     from preprocessing import ASPECTS
@@ -247,7 +273,7 @@ def run_batch(upload, report_path, predictor, *, text_column, id_column=None,
     try:
         first = next(rows, None)
         headers = validate_headers(first[1] if first else [])
-        for column in (text_column, id_column, image_column):
+        for column in (text_column, id_column, image_column, product_column):
             if column is not None and column not in headers:
                 raise ValueError(f'Kolom tidak ditemukan: {column}')
         if not absa_only and archive is None:
@@ -268,7 +294,8 @@ def run_batch(upload, report_path, predictor, *, text_column, id_column=None,
                     break
                 source = dict(zip(headers, values))
                 text = str(source.get(text_column, '')).strip()
-                review_id = str(source.get(id_column, '')).strip() if id_column else ''
+                review_id = normalize_review_id(source.get(id_column, '')) if id_column else ''
+                product_code = str(source.get(product_column, '')).strip() if product_column else ''
                 filename = str(source.get(image_column, '')).strip() if image_column else ''
                 result = {f'Input_{h}': source.get(h, '') for h in headers}
                 result.update(Baris_Dataset=number, Review_ID=review_id, Review_Text=text,
@@ -283,7 +310,7 @@ def run_batch(upload, report_path, predictor, *, text_column, id_column=None,
                         raise ValueError('Teks ulasan maksimal 6.000 karakter, sama seperti mode satu ulasan.')
                     note = ''
                     if not absa_only:
-                        info, note = archive.resolve(filename, review_id)
+                        info, note = archive.resolve(filename, review_id, product_code)
                         result['Image_File'] = info.filename
                         photo = archive.read(info)
                     prediction = predictor.predict(text, photo)
